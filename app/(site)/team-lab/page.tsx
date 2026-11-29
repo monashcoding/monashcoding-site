@@ -2,8 +2,7 @@ import Link from 'next/link'
 
 // SPIKE: index of the Meet the Team experiments. Not linked from the site.
 const OPTIONS = [
-  { href: '/team-lab/os', name: 'Desktop + phone', note: 'A desktop with a dock on laptops, a home screen on phones.' },
-  { href: '/team-lab/store', name: 'App Store', note: 'Get a team, then open it. Includes people search.' },
+  { href: '/team-lab/store', name: 'App Store', note: 'Every team as its own app, following the Instagram post.' },
 ]
 
 export default function Page() {
@@ -16,7 +15,7 @@ export default function Page() {
           <p className="text-white/60">{o.note}</p>
         </Link>
       ))}
-      <p className="text-sm text-white/45">Add ?emoji=native to either page to use your device&apos;s own emoji.</p>
+      <p className="text-sm text-white/45">Add ?emoji=native to the page to use your device&apos;s own emoji.</p>
     </main>
   )
 }

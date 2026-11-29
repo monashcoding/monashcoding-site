@@ -4,7 +4,15 @@ import { activeCommitteeMembersQuery, committeePageQuery } from '@/sanity/lib/qu
 import { urlFor } from '@/sanity/lib/image'
 import { sortMembers } from '@/lib/committee-utils'
 import type { CommitteeMember } from '@/lib/sanity/types'
-import type { LabMember } from './teams'
+import { TEAM_APPS, type GroupId, type LabMember } from './teams'
+
+function groupOf(m: CommitteeMember): GroupId {
+  if (m.team !== 'media') return m.team
+
+  return /long/i.test(m.role) ? 'long-form' : 'short-form'
+}
+
+const isLead = (role: string) => /director|^president$/i.test(role)
 
 export async function getLabMembers(): Promise<LabMember[]> {
   const raw: CommitteeMember[] = await client.fetch(
@@ -13,16 +21,21 @@ export async function getLabMembers(): Promise<LabMember[]> {
     sanityFetchOptions(['committeeMember']),
   )
 
-  return sortMembers(raw ?? []).map((m) => ({
+  const people = sortMembers(raw ?? []).map((m) => ({
     id: m._id,
     name: m.name,
     first: m.name.split(' ')[0] ?? m.name,
     role: m.role,
-    team: m.team,
+    group: groupOf(m),
     photo: m.photo?.asset ? urlFor(m.photo).width(480).height(480).fit('crop').format('jpg').url() : null,
     linkedIn: m.linkedIn ?? null,
-    director: /director|president|secretary|treasurer/i.test(m.role),
+    director: isLead(m.role),
   }))
+
+  const rank = (g: GroupId) => TEAM_APPS.findIndex((a) => a.group === g)
+
+  // App order, then leads first, keeping the existing order otherwise.
+  return people.sort((a, b) => rank(a.group) - rank(b.group) || Number(b.director) - Number(a.director))
 }
 
 /** The group photo set on the Committee Page in Sanity. */
