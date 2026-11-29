@@ -30,14 +30,15 @@ function MarketingToggle({ look, onChange }: { look: MarketingLook; onChange: (l
   )
 }
 
-function Marketing({ members }: { members: LabMember[] }) {
+function Marketing({ members, preview }: { members: LabMember[]; preview: boolean }) {
   const [look, setLook] = useState<MarketingLook>('notes')
-  const toggle = <MarketingToggle look={look} onChange={setLook} />
+  const toggle = preview ? undefined : <MarketingToggle look={look} onChange={setLook} />
 
   return look === 'notes' ? <NotesSkin members={members} lab={toggle} /> : <NewsletterSkin members={members} lab={toggle} />
 }
 
-export function TeamAppView({ app, members }: { app: TeamApp; members: LabMember[] }) {
+/** `preview` drops lab-only controls, for the store's screenshots. */
+export function TeamAppView({ app, members, preview = false }: { app: TeamApp; members: LabMember[]; preview?: boolean }) {
   switch (app.skin) {
     case 'discord':
       return <DiscordSkin members={members} />
@@ -52,7 +53,7 @@ export function TeamAppView({ app, members }: { app: TeamApp; members: LabMember
     case 'notion':
       return <NotionSkin members={members} />
     case 'notes':
-      return <Marketing members={members} />
+      return <Marketing members={members} preview={preview} />
     case 'bnb':
       return <BnbSkin members={members} />
     case 'linkedin':

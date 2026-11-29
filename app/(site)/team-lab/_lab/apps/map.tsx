@@ -108,6 +108,7 @@ export function MapSkin({ members }: { members: LabMember[] }) {
     const el = box.current
 
     if (!el) return
+
     const ro = new ResizeObserver(([e]) => {
       const w = e?.contentRect.width ?? 0
       const h = e?.contentRect.height ?? 0
