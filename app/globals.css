@@ -63,7 +63,9 @@
     padding: 0;
     width: 100%;
     min-height: 100%;
-    overflow-x: hidden;
+    /* clip, not hidden: hidden on both html and body turns body into a second
+       scroll container, which shows a second scrollbar beside the page's */
+    overflow-x: clip;
   }
 }
 
