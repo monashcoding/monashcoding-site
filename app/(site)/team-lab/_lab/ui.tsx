@@ -2,6 +2,7 @@
 
 // SPIKE: small pieces shared by the store and every team app.
 import { createContext, useContext, useEffect, useState } from 'react'
+import { BRANDS } from './brands'
 import { fluentUrl, type LabMember, type TeamApp } from './teams'
 
 export const EASE = [0.22, 1, 0.36, 1] as const
@@ -10,33 +11,36 @@ export type EmojiStyle = 'fluent' | 'native'
 
 export const EmojiContext = createContext<EmojiStyle>('fluent')
 
-export function Emoji({ app, path, native, size }: { app?: TeamApp; path?: string; native?: string; size: number }) {
+export function Emoji({ path, native, size }: { path: string; native: string; size: number }) {
   const style = useContext(EmojiContext)
-  const src = path ?? app?.emoji.fluent ?? ''
-  const char = native ?? app?.emoji.native ?? ''
 
   if (style === 'native') {
     return (
       <span aria-hidden style={{ fontSize: size * 0.82, lineHeight: 1 }}>
-        {char}
+        {native}
       </span>
     )
   }
 
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={fluentUrl(src)} alt="" width={size} height={size} draggable={false} style={{ width: size, height: size }} />
+  return <img src={fluentUrl(path)} alt="" width={size} height={size} draggable={false} style={{ width: size, height: size }} />
 }
 
+/** A team's app icon: the real icon of the app it's based on. */
 export function AppIcon({ app, size = 60 }: { app: TeamApp; size?: number }) {
+  const brand = BRANDS[app.brand]
+  const glyph = size * brand.scale
+
   return (
     <span
-      className="relative grid shrink-0 place-items-center overflow-hidden shadow-[0_1px_0_rgba(255,255,255,0.25)_inset,0_0_0_0.5px_rgba(255,255,255,0.12)]"
-      style={{ width: size, height: size, borderRadius: size * 0.225, background: app.tile }}
+      role="img"
+      aria-label={`${app.name} (${brand.label})`}
+      className="relative grid shrink-0 place-items-center overflow-hidden shadow-[0_0_0_0.5px_rgba(255,255,255,0.14)]"
+      style={{ width: size, height: size, borderRadius: size * 0.225, background: brand.tile }}
     >
-      <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.22),transparent_45%)]" />
-      <span className="relative">
-        <Emoji app={app} size={size * 0.62} />
-      </span>
+      <svg viewBox={brand.viewBox} width={glyph} height={glyph} aria-hidden>
+        {brand.glyph}
+      </svg>
     </span>
   )
 }

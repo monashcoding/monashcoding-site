@@ -8,7 +8,7 @@ import type { LabMember } from '../teams'
 import { MacMark, Photo, shortNames, useEscape, useToday } from '../ui'
 
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
-const HOUR = 150
+const HOUR = 118
 
 const CALS = [
   { id: 'events', name: 'Events', colour: '#A142F4' },
@@ -17,11 +17,12 @@ const CALS = [
   { id: 'socials', name: 'Socials', colour: '#F6BF26' },
 ] as const
 
+// an hour each, the same size as a person's tile, and never overlapping, even when there's only one spare day
 const BLOCKS = [
   { cal: 'events', title: 'Meet Events', place: 'LTB 132', start: 2, len: 1 },
-  { cal: 'comps', title: 'Competitions Meeting', place: 'G02', start: 4, len: 0.85 },
-  { cal: 'workshops', title: 'Intro to Git workshop', place: 'Woodside 105', start: 0.3, len: 1.3 },
-  { cal: 'socials', title: 'Board games night', place: 'Campus Centre', start: 6, len: 1.5 },
+  { cal: 'comps', title: 'Competitions Meeting', place: 'G02', start: 1, len: 1 },
+  { cal: 'workshops', title: 'Intro to Git workshop', place: 'Woodside 105', start: 0, len: 1 },
+  { cal: 'socials', title: 'Board games night', place: 'Campus Centre', start: 3, len: 1 },
 ] as const
 
 function GooglePlus({ size = 28 }: { size?: number }) {
@@ -216,7 +217,7 @@ export function CalendarSkin({ members }: { members: LabMember[] }) {
             ))}
           </div>
 
-          <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3">
             <div className="relative grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${rows + 1}, ${HOUR}px)` }}>
               {/* hour lines and labels */}
               {Array.from({ length: rows + 1 }, (_, r) => (
@@ -252,7 +253,7 @@ export function CalendarSkin({ members }: { members: LabMember[] }) {
                   <div
                     key={b.title}
                     className="absolute z-[1] overflow-hidden rounded-md px-2 py-1.5 text-[13px] leading-tight text-[#131314]"
-                    style={{ gridColumn: col, gridRow: 1, top: b.start * HOUR + 2, height: b.len * HOUR - 4, left: 3, right: 3, background: cal.colour }}
+                    style={{ gridColumn: `${col} / span 1`, gridRow: 1, top: b.start * HOUR + 3, height: b.len * HOUR - 6, left: 3, right: 3, background: cal.colour }}
                   >
                     <p className="font-semibold">{b.title}</p>
                     <p>{b.place}</p>

@@ -1,13 +1,11 @@
 'use client'
 
-// SPIKE: Short Form as an Instagram profile on the reels tab, and Marketing as Instagram notes
-// and DMs, as on the Instagram slides.
-import { useState, type ReactNode } from 'react'
+// SPIKE: Short Form as an Instagram profile on the reels tab, as on the Instagram slides.
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   BadgeCheck,
   Bell,
-  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
@@ -22,16 +20,12 @@ import {
   Instagram,
   Linkedin,
   MessageCircle,
-  Mic,
   Music2,
-  Phone,
   Pin,
   Repeat2,
   Search,
   Send,
-  SquarePen,
   SquarePlus,
-  Video,
   X,
 } from 'lucide-react'
 import type { LabMember } from '../teams'
@@ -254,189 +248,6 @@ export function ReelsSkin({ members }: { members: LabMember[] }) {
       </div>
 
       <AnimatePresence>{open !== null && <Reel people={members} index={open} names={names} onStep={step} onClose={() => setOpen(null)} />}</AnimatePresence>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Marketing: notes and DMs
-
-function Thread({ m, name, onBack }: { m: LabMember; name: string; onBack?: () => void }) {
-  return (
-    <div className="flex h-full min-w-0 flex-col bg-black text-white">
-      <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[#262626] px-3">
-        {onBack && (
-          <button onClick={onBack} aria-label="Back">
-            <ChevronLeft className="size-7" />
-          </button>
-        )}
-        <Avatar m={m} size={36} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate font-semibold">{name}</span>
-          <span className="block truncate text-xs text-[#A8A8A8]">{handle(m)}</span>
-        </span>
-        <Phone className="size-6" />
-        <Video className="size-7" />
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-1 overflow-y-auto px-4 pb-3">
-        <div className="mb-6 flex flex-col items-center pt-8 text-center">
-          <Avatar m={m} size={88} />
-          <p className="mt-3 text-xl font-semibold">{name}</p>
-          <p className="text-sm text-[#A8A8A8]">{handle(m)} · Instagram</p>
-          <p className="text-sm text-[#A8A8A8]">{m.role} at MAC</p>
-          <span className="mt-3 rounded-lg bg-[#363636] px-4 py-1.5 text-sm font-semibold">View profile</span>
-        </div>
-        <p className="mb-2 text-center text-xs text-[#A8A8A8]">Today 9:41 AM</p>
-        <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="w-fit max-w-[75%] rounded-[22px] bg-[#262626] px-4 py-2.5 text-[15px]">
-          heyy I&apos;m {m.first}! 👋
-        </motion.p>
-        <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="w-fit max-w-[75%] rounded-[22px] bg-[#262626] px-4 py-2.5 text-[15px]">
-          I&apos;m {m.director ? 'the' : 'a'} {m.role} {m.director ? '✨' : 'in marketing ✨'}
-        </motion.p>
-        {m.linkedIn && (
-          <motion.a
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            href={m.linkedIn}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-[240px] overflow-hidden rounded-[18px] bg-[#262626]"
-          >
-            <span className="flex h-20 items-center justify-center bg-[#0A66C2]">
-              <Linkedin className="size-9 fill-white text-white" />
-            </span>
-            <span className="block px-3.5 py-2.5 text-sm">
-              <span className="block font-semibold">{m.name}</span>
-              <span className="block text-[#A8A8A8]">linkedin.com</span>
-            </span>
-          </motion.a>
-        )}
-        <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} className="ml-auto mt-2 w-fit max-w-[75%] rounded-[22px] bg-[linear-gradient(135deg,#5B51D8,#833AB4,#C13584)] px-4 py-2.5 text-[15px]">
-          nice to meet you!
-        </motion.p>
-        <p className="text-right text-[11px] text-[#A8A8A8]">Seen</p>
-      </div>
-      <div className="shrink-0 px-3 pb-3">
-        <div className="flex h-11 items-center gap-3 rounded-full bg-[#262626] pl-1.5 pr-4 text-[#A8A8A8]">
-          <span className="grid size-8 place-items-center rounded-full bg-[#3797F0] text-white">
-            <Camera className="size-[18px]" />
-          </span>
-          <span className="flex-1 text-[15px]">Message…</span>
-          <Mic className="size-5 text-white" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Note({ m, name, onOpen, size = 84 }: { m: LabMember; name: string; onOpen: () => void; size?: number }) {
-  return (
-    <button onClick={onOpen} className="relative flex w-full flex-col items-center gap-2 pt-7">
-      {m.director && <LeadBubble dark className="left-[calc(50%-48px)] top-0 !rounded-2xl !px-3 !py-1.5 !text-xs" />}
-      <motion.span whileTap={{ scale: 0.94 }}>
-        <Avatar m={m} size={size} />
-      </motion.span>
-      <span className="max-w-full truncate text-[13px] text-[#F5F5F5]">{name}</span>
-    </button>
-  )
-}
-
-function DmRow({ m, name, minutes, onOpen, active }: { m: LabMember | null; name: string; minutes: number; onOpen?: () => void; active?: boolean }) {
-  return (
-    <button onClick={onOpen} className={`flex w-full items-center gap-3 px-4 py-2 text-left ${active ? 'bg-[#262626]' : 'hover:bg-white/5'}`}>
-      {m ? (
-        <Avatar m={m} size={56} />
-      ) : (
-        <span className="grid size-[56px] place-items-center rounded-full ring-2 ring-[#363636] ring-offset-2 ring-offset-black">
-          <MacMark size={52} />
-        </span>
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px]">{name}</span>
-        <span className="block truncate text-sm text-[#A8A8A8]">
-          {m ? (m.director ? 'Director! 💛' : 'Sent a reel') : 'monashcoding: I love marketing!'} · {minutes}m
-        </span>
-      </span>
-      {!m && <span className="size-2 rounded-full bg-[#0095F6]" />}
-    </button>
-  )
-}
-
-export function NotesSkin({ members, lab }: { members: LabMember[]; lab?: ReactNode }) {
-  const names = shortNames(members)
-  const [open, setOpen] = useState<string | null>(null)
-  const [focus, setFocus] = useState<string>(members[0]?.id ?? '')
-  const current = members.find((m) => m.id === (open ?? focus))
-
-  const pick = (m: LabMember) => {
-    setFocus(m.id)
-    setOpen(m.id)
-  }
-
-  return (
-    <div className="@container relative flex h-full bg-black text-[#F5F5F5]">
-      <SideNav active="dm" dark />
-
-      <section className="flex min-w-0 flex-1 flex-col @3xl:max-w-[400px] @3xl:border-r @3xl:border-[#262626]">
-        <header className="flex h-14 shrink-0 items-center justify-center px-4 @3xl:justify-start">
-          <span className="flex items-center gap-1 text-xl font-bold">
-            Marketing <ChevronDown className="size-4" /> <span className="size-2 rounded-full bg-[#FF3040]" />
-          </span>
-          <SquarePen className="absolute right-4 size-6 @3xl:static @3xl:ml-auto" />
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-20 @4xl:pb-4">
-          <div className="mx-4 flex h-11 items-center gap-3 rounded-full bg-[#262626] px-4 text-[#A8A8A8]">
-            <span className="size-5 rounded-full bg-[conic-gradient(#5B51D8,#C13584,#FCAF45,#5B51D8)] p-[3px]">
-              <span className="block size-full rounded-full bg-[#262626]" />
-            </span>
-            Get to know MAC Marketing!
-          </div>
-
-          <div className="mt-3 grid grid-cols-3 gap-y-3 px-4 @3xl:flex @3xl:gap-1 @3xl:overflow-x-auto @3xl:[scrollbar-width:none]">
-            {members.map((m) => (
-              <div key={m.id} className="@3xl:w-[96px] @3xl:shrink-0">
-                <Note m={m} name={names.get(m.id) ?? m.first} onOpen={() => pick(m)} />
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 flex items-center justify-between px-4">
-            <span className="font-bold">Messages</span>
-            <span className="text-sm font-semibold text-[#A8A8A8]">Requests</span>
-          </div>
-          <div className="mt-1">
-            <DmRow m={null} name="monashcoding" minutes={8} />
-            {members.map((m, i) => (
-              <DmRow key={m.id} m={m} name={names.get(m.id) ?? m.first} minutes={12 + i * 9} onOpen={() => pick(m)} active={current?.id === m.id} />
-            ))}
-          </div>
-        </div>
-
-        {/* phone tab bar */}
-        <nav className="absolute inset-x-0 bottom-0 flex h-16 items-center justify-around border-t border-[#262626] bg-black @3xl:hidden">
-          <House className="size-7" />
-          <Clapperboard className="size-7" />
-          <Send className="size-7" strokeWidth={2.6} />
-          <Search className="size-7" />
-          <span className="relative">
-            <MacMark size={28} />
-            <span className="absolute -bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-[#FF3040]" />
-          </span>
-        </nav>
-      </section>
-
-      <div className="hidden min-w-0 flex-1 @3xl:block">{current ? <Thread key={current.id} m={current} name={names.get(current.id) ?? current.first} /> : null}</div>
-
-      <AnimatePresence>
-        {open && current && (
-          <motion.div className="absolute inset-0 z-20 @3xl:hidden" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}>
-            <Thread m={current} name={names.get(current.id) ?? current.first} onBack={() => setOpen(null)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {lab}
     </div>
   )
 }
