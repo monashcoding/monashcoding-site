@@ -3,7 +3,7 @@
 // Life360 isn't in Simple Icons; its mark is from the logo on life360.com. Gmail is Google's four-colour M.
 import type { ReactNode } from 'react'
 
-export type Brand = 'discord' | 'gcal' | 'figma' | 'instagram' | 'youtube' | 'notion' | 'airbnb' | 'linkedin' | 'life360' | 'gmail'
+export type Brand = 'discord' | 'gcal' | 'figma' | 'instagram' | 'youtube' | 'notion' | 'airbnb' | 'linkedin' | 'life360' | 'gmail' | 'contacts'
 
 interface BrandIcon {
   /** the app's name, for alt text */
@@ -18,6 +18,18 @@ interface BrandIcon {
 const INSTAGRAM_TILE = 'radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%)'
 
 export const BRANDS: Record<Brand, BrandIcon> = {
+  contacts: {
+    label: 'Contacts',
+    tile: 'linear-gradient(180deg, #A2A2A7 0%, #6E6E73 100%)',
+    scale: 0.7,
+    viewBox: '0 0 24 24',
+    glyph: (
+      <>
+        <circle cx="12" cy="9" r="4.2" fill="#fff" />
+        <path fill="#fff" d="M3.8 21c.8-4.3 4.2-6.9 8.2-6.9s7.4 2.6 8.2 6.9z" />
+      </>
+    ),
+  },
   discord: {
     label: 'Discord',
     tile: '#5865F2',

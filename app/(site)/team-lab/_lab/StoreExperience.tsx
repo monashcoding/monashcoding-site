@@ -4,10 +4,10 @@
 // Open launches a team's app straight away; inside, the pills hop between teams.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useSpring, useTransform, type MotionValue, type PanInfo } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Monitor, Smartphone } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Monitor, Smartphone } from 'lucide-react'
 import { TeamAppView } from './apps'
-import { TEAM_APPS, appFor, membersOf, type GroupId, type LabMember, type TeamApp } from './teams'
-import { AppIcon, EASE, EmojiContext, MacMark, useToday, type EmojiStyle } from './ui'
+import { TEAM_APPS, VIEWER_APPS, appFor, membersOf, type AppId, type LabMember, type TeamApp } from './teams'
+import { AppIcon, EASE, EmojiContext, MacMark, useEscape, useToday, type EmojiStyle } from './ui'
 
 const BLUE = '#0A84FF'
 
@@ -22,8 +22,8 @@ function originOf(el: HTMLElement): Origin {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
 }
 
-function indexOf(g: GroupId): number {
-  return TEAM_APPS.findIndex((a) => a.group === g)
+function indexOf(g: AppId): number {
+  return VIEWER_APPS.findIndex((a) => a.group === g)
 }
 
 /** Where a team's app is up to: not yet got, downloading, or ready to open. */
@@ -34,7 +34,7 @@ const DOWNLOAD_MS = 1500
 const STAGGER_MS = 160
 const INSTALLED_KEY = 'mac-team-lab-installed'
 
-type Installs = ReadonlyMap<GroupId, Install>
+type Installs = ReadonlyMap<AppId, Install>
 
 function installsFrom(installed: readonly string[]): Installs {
   return new Map(TEAM_APPS.map((a) => [a.group, installed.includes(a.group) ? 'open' : 'get']))
@@ -103,7 +103,7 @@ function GetButton({ status, onOpen }: { status: Install; onOpen: (e: React.Mous
 // ---------------------------------------------------------------------------
 // The viewer
 
-function AppSwap({ app, members, dir }: { app: TeamApp; members: LabMember[]; dir: number }) {
+function AppSwap({ app, members, dir, onPick }: { app: TeamApp; members: LabMember[]; dir: number; onPick: (g: AppId) => void }) {
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <AnimatePresence initial={false} custom={dir} mode="popLayout">
@@ -121,7 +121,7 @@ function AppSwap({ app, members, dir }: { app: TeamApp; members: LabMember[]; di
           exit="exit"
           transition={{ duration: 0.32, ease: EASE }}
         >
-          <TeamAppView app={app} members={membersOf(members, app.group)} />
+          <TeamAppView app={app} members={membersOf(members, app.group)} onPick={onPick} />
         </motion.div>
       </AnimatePresence>
     </div>
@@ -176,7 +176,7 @@ function DockItem({ label, title = label, mouseX, active, onClick, children }: {
 
   const size = useSpring(useTransform(distance, [-150, 0, 150], [DOCK_MIN, DOCK_MAX, DOCK_MIN]), { mass: 0.1, stiffness: 170, damping: 12 })
   const scale = useTransform(size, (s) => s / DOCK_MAX)
-  const width = useTransform(size, (s) => Math.max(78, s + 14))
+  const width = useTransform(size, (s) => Math.max(72, s + 14))
 
   return (
     <motion.button ref={ref} onClick={onClick} aria-label={title} title={title} aria-current={active} style={{ width }} className="group flex shrink-0 flex-col items-center focus-visible:outline-none">
@@ -194,7 +194,7 @@ function DockItem({ label, title = label, mouseX, active, onClick, children }: {
 }
 
 /** The dock: a glass shelf floating over the bottom of the app, MAC first to go back to the store, then every team, each named. */
-function Dock({ active, onPick, onClose }: { active: GroupId; onPick: (g: GroupId) => void; onClose: () => void }) {
+function Dock({ active, onPick, onClose }: { active: AppId; onPick: (g: AppId) => void; onClose: () => void }) {
   const mouseX = useMotionValue(Infinity)
 
   return (
@@ -208,7 +208,7 @@ function Dock({ active, onPick, onClose }: { active: GroupId; onPick: (g: GroupI
         <MacMark size={DOCK_MAX} className="!rounded-[22.5%]" />
       </DockItem>
       <span className="mx-1 mb-8 h-10 w-px shrink-0 self-end bg-white/25" />
-      {TEAM_APPS.map((a) => (
+      {VIEWER_APPS.map((a) => (
         <DockItem key={a.group} label={a.short ?? a.name} title={a.name} mouseX={mouseX} active={a.group === active} onClick={() => onPick(a.group)}>
           <AppIcon app={a} size={DOCK_MAX} />
         </DockItem>
@@ -218,7 +218,7 @@ function Dock({ active, onPick, onClose }: { active: GroupId; onPick: (g: GroupI
 }
 
 /** Large screens: the team opens in one macOS window over the store, dragged by its title bar, with every team in its dock. */
-function Desktop({ active, dir, members, onPick, onClose }: { active: TeamApp; dir: number; members: LabMember[]; onPick: (g: GroupId) => void; onClose: () => void }) {
+function Desktop({ active, dir, members, onPick, onClose }: { active: TeamApp; dir: number; members: LabMember[]; onPick: (g: AppId) => void; onClose: () => void }) {
   const bounds = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLDivElement>(null)
   const drag = useDragControls()
@@ -313,7 +313,7 @@ function Desktop({ active, dir, members, onPick, onClose }: { active: TeamApp; d
             only repaints itself, and leaves room at the end so nothing stays stuck under the dock */}
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col [contain:layout_paint] [&_.overflow-y-auto]:overscroll-contain [&_.overflow-y-auto]:pb-28 [&_.overflow-y-auto]:[will-change:scroll-position]">
-            <AppSwap app={active} members={members} dir={dir} />
+            <AppSwap app={active} members={members} dir={dir} onPick={onPick} />
           </div>
           <Dock active={active.group} onPick={onPick} onClose={onClose} />
         </div>
@@ -322,9 +322,75 @@ function Desktop({ active, dir, members, onPick, onClose }: { active: TeamApp; d
   )
 }
 
-/** Phones: the app full screen, with the teams in a dock along the bottom. */
-function Phone({ active, dir, members, onPick, onStep, onClose }: { active: TeamApp; dir: number; members: LabMember[]; onPick: (g: GroupId) => void; onStep: (d: number) => void; onClose: () => void }) {
-  const refs = useRef<Partial<Record<GroupId, HTMLButtonElement | null>>>({})
+/** Phones: every team in a list, opened from the title, like a picker. */
+function TeamSheet({ active, members, onPick, onClose }: { active: AppId; members: LabMember[]; onPick: (g: AppId) => void; onClose: () => void }) {
+  useEscape(true, onClose)
+
+  const swipe = (_event: PointerEvent, info: PanInfo) => {
+    if (info.offset.y > 60) onClose()
+  }
+
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end">
+      <motion.button aria-label="Close teams" onClick={onClose} className="absolute inset-0 bg-black/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <motion.div
+        role="dialog"
+        aria-label="Teams"
+        className="relative flex max-h-[85%] flex-col rounded-t-[14px] bg-[#2C2C2E] pb-[env(safe-area-inset-bottom)]"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={{ type: 'spring', damping: 34, stiffness: 360 }}
+      >
+        <motion.div onPanEnd={swipe} className="shrink-0 touch-none px-4 pb-2 pt-2">
+          <span className="mx-auto block h-1.5 w-9 rounded-full bg-white/25" />
+          <div className="mt-2 flex items-center">
+            <h2 className="text-[20px] font-bold text-white">Teams</h2>
+            <button onClick={onClose} className="ml-auto text-[17px] font-semibold" style={{ color: BLUE }}>
+              Done
+            </button>
+          </div>
+        </motion.div>
+        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          {VIEWER_APPS.map((a) => {
+            const on = a.group === active
+
+            return (
+              <li key={a.group}>
+                <button
+                  onClick={() => {
+                    onPick(a.group)
+                    onClose()
+                  }}
+                  aria-current={on}
+                  className="flex w-full items-center gap-3 text-left"
+                >
+                  <span className="py-2">
+                    <AppIcon app={a} size={44} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch border-b border-white/10">
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[16px] text-white ${on ? 'font-semibold' : 'font-medium'}`}>{a.name}</span>
+                      <span className="block truncate text-[13px] text-white/45">
+                        {a.kind} · {membersOf(members, a.group).length} people
+                      </span>
+                    </span>
+                    {on && <Check className="size-5 shrink-0" style={{ color: BLUE }} strokeWidth={2.5} />}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </motion.div>
+    </div>
+  )
+}
+
+/** Phones: the app full screen, the title opening the team list, and every team named in a dock along the bottom. */
+function Phone({ active, dir, members, onPick, onStep, onClose }: { active: TeamApp; dir: number; members: LabMember[]; onPick: (g: AppId) => void; onStep: (d: number) => void; onClose: () => void }) {
+  const refs = useRef<Partial<Record<AppId, HTMLButtonElement | null>>>({})
+  const [sheet, setSheet] = useState(false)
   const count = membersOf(members, active.group).length
 
   useEffect(() => {
@@ -339,22 +405,31 @@ function Phone({ active, dir, members, onPick, onStep, onClose }: { active: Team
   return (
     <div className="pointer-events-auto absolute inset-0 flex flex-col bg-[#1E1E1E] lg:hidden">
       <motion.div onPanEnd={swipe} className="flex h-14 shrink-0 touch-none items-center gap-3 border-b border-white/10 bg-[#161616] px-4">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span key={active.group} className="flex min-w-0 items-center gap-2.5" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
-            <AppIcon app={active} size={28} />
-            <span className="truncate text-[15px] font-semibold text-white">{active.name}</span>
-            <span className="shrink-0 text-xs text-white/40">{count} people</span>
-          </motion.span>
-        </AnimatePresence>
+        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} className="-ml-1.5 flex min-w-0 items-center rounded-lg px-1.5 py-1 active:bg-white/10">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={active.group} className="flex min-w-0 items-center gap-2.5" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
+              <AppIcon app={active} size={28} />
+              <span className="min-w-0 text-left leading-tight">
+                <span className="block truncate text-[15px] font-semibold text-white">{active.name}</span>
+                <span className="block text-[11px] text-white/45">{count} people</span>
+              </span>
+            </motion.span>
+          </AnimatePresence>
+          <ChevronDown className="ml-1.5 size-4 shrink-0 text-white/60" strokeWidth={2.5} />
+        </button>
         <button onClick={onClose} className="ml-auto shrink-0 text-[17px] font-semibold" style={{ color: BLUE }}>
           Done
         </button>
       </motion.div>
 
-      <AppSwap app={active} members={members} dir={dir} />
+      <AppSwap app={active} members={members} dir={dir} onPick={onPick} />
 
-      <nav aria-label="Teams" className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-[#161616] px-4 pb-[max(8px,env(safe-area-inset-bottom))] pt-2.5 [scrollbar-width:none]">
-        {TEAM_APPS.map((a) => {
+      {/* fades at both ends so it reads as a row that scrolls */}
+      <nav
+        aria-label="Teams"
+        className="flex shrink-0 overflow-x-auto border-t border-white/10 bg-[#161616] px-2 pb-[max(6px,env(safe-area-inset-bottom))] pt-2 [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-28px),transparent)] [scrollbar-width:none]"
+      >
+        {VIEWER_APPS.map((a) => {
           const on = a.group === active.group
 
           return (
@@ -366,21 +441,23 @@ function Phone({ active, dir, members, onPick, onStep, onClose }: { active: Team
               onClick={() => onPick(a.group)}
               aria-label={a.name}
               aria-current={on}
-              className="flex shrink-0 flex-col items-center gap-1"
+              className="flex w-[72px] shrink-0 flex-col items-center gap-1"
             >
               <span className={`transition-[transform,opacity] ${on ? '' : 'scale-90 opacity-60'}`}>
-                <AppIcon app={a} size={46} />
+                <AppIcon app={a} size={40} />
               </span>
-              <span className={`size-1 rounded-full ${on ? 'bg-white/80' : 'bg-transparent'}`} />
+              <span className={`max-w-full truncate text-[11px] leading-[14px] ${on ? 'font-semibold text-white' : 'text-white/55'}`}>{a.short ?? a.name}</span>
             </button>
           )
         })}
       </nav>
+
+      <AnimatePresence>{sheet && <TeamSheet active={active.group} members={members} onPick={onPick} onClose={() => setSheet(false)} />}</AnimatePresence>
     </div>
   )
 }
 
-function Viewer({ active, dir, members, origin, onPick, onStep, onClose }: { active: TeamApp; dir: number; members: LabMember[]; origin: Origin; onPick: (g: GroupId) => void; onStep: (d: number) => void; onClose: () => void }) {
+function Viewer({ active, dir, members, origin, onPick, onStep, onClose }: { active: TeamApp; dir: number; members: LabMember[]; origin: Origin; onPick: (g: AppId) => void; onStep: (d: number) => void; onClose: () => void }) {
   // only phones cover the page, so only they stop it scrolling behind; html is the page's scroller
   useEffect(() => {
     if (!window.matchMedia('(max-width: 1023px)').matches) return
@@ -583,7 +660,7 @@ const DEVICES = [
   ['phone', Smartphone, 'Phone'],
 ] as const
 
-function Preview({ members, onOpen }: { members: LabMember[]; onOpen: (g: GroupId, el: HTMLElement) => void }) {
+function Preview({ members, onOpen }: { members: LabMember[]; onOpen: (g: AppId, el: HTMLElement) => void }) {
   const rail = useRef<HTMLDivElement>(null)
   const [device, setDevice] = useState<Device>('desktop')
 
@@ -640,18 +717,22 @@ function Preview({ members, onOpen }: { members: LabMember[]; onOpen: (g: GroupI
   )
 }
 
-/** App Store chart rows: icon, name and subtitle, the button on the right. */
-function Teams({ members, installs, onOpen }: { members: LabMember[]; installs: Installs; onOpen: (g: GroupId, el: HTMLElement) => void }) {
-  const n = TEAM_APPS.length
+/** Rows per column in the Teams list: two columns on tablets, three on desktops. Keep sm:grid-rows-6 and lg:grid-rows-4 below in step. */
+const SM_ROWS = Math.ceil(VIEWER_APPS.length / 2)
+const LG_ROWS = Math.ceil(VIEWER_APPS.length / 3)
+
+/** App Store chart rows: icon, name and subtitle, the button on the right. Everyone comes first and is always ready to open. */
+function Teams({ members, installs, onOpen }: { members: LabMember[]; installs: Installs; onOpen: (g: AppId, el: HTMLElement) => void }) {
+  const n = VIEWER_APPS.length
 
   return (
     <section id="teams" className="mt-12 scroll-mt-24 border-t border-white/10 pt-8">
       <h2 className="text-[22px] font-bold tracking-[-0.01em] text-white">Teams</h2>
-      <ul className="mt-3 grid grid-cols-1 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-5 sm:gap-x-10 lg:grid-cols-3 lg:grid-rows-4">
-        {TEAM_APPS.map((a, i) => {
+      <ul className="mt-3 grid grid-cols-1 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-6 sm:gap-x-10 lg:grid-cols-3 lg:grid-rows-4">
+        {VIEWER_APPS.map((a, i) => {
           const last = i === n - 1
-          const edge = `${last ? 'border-transparent' : 'border-white/10'} ${last || i % 5 === 4 ? 'sm:border-transparent' : 'sm:border-white/10'} ${last || i % 4 === 3 ? 'lg:border-transparent' : 'lg:border-white/10'}`
-          const status = installs.get(a.group) ?? 'get'
+          const edge = `${last ? 'border-transparent' : 'border-white/10'} ${last || i % SM_ROWS === SM_ROWS - 1 ? 'sm:border-transparent' : 'sm:border-white/10'} ${last || i % LG_ROWS === LG_ROWS - 1 ? 'lg:border-transparent' : 'lg:border-white/10'}`
+          const status = a.group === 'everyone' ? 'open' : (installs.get(a.group) ?? 'get')
           // tapping the app itself never waits on a download: it opens straight away
           const tap = (e: React.MouseEvent<HTMLButtonElement>) => onOpen(a.group, e.currentTarget)
 
@@ -705,7 +786,7 @@ function Information({ members }: { members: LabMember[] }) {
 }
 
 export function StoreExperience({ members, hero, emoji }: { members: LabMember[]; hero: string | null; emoji: EmojiStyle }) {
-  const [active, setActive] = useState<GroupId>('management')
+  const [active, setActive] = useState<AppId>('management')
   const [dir, setDir] = useState(1)
   const [origin, setOrigin] = useState<Origin | null>(null)
   const [installs, setInstalls] = useState(() => installsFrom([]))
@@ -722,7 +803,7 @@ export function StoreExperience({ members, hero, emoji }: { members: LabMember[]
     return () => pending.forEach((t) => window.clearTimeout(t))
   }, [])
 
-  const setInstall = (g: GroupId, status: Install) => {
+  const setInstall = (g: AppId, status: Install) => {
     setInstalls((prev) => {
       const next = new Map(prev).set(g, status)
 
@@ -733,7 +814,7 @@ export function StoreExperience({ members, hero, emoji }: { members: LabMember[]
   }
 
   /** Downloads the given teams one after another, each ring starting a beat after the last. */
-  const get = (groups: GroupId[]) => {
+  const get = (groups: AppId[]) => {
     groups.forEach((g, i) => {
       timers.current.push(
         window.setTimeout(() => {
@@ -756,7 +837,7 @@ export function StoreExperience({ members, hero, emoji }: { members: LabMember[]
   const done = statuses.filter((st) => st === 'open').length
   const heroStatus: Install = done === statuses.length ? 'open' : statuses.includes('loading') ? 'loading' : 'get'
 
-  const open = (g: GroupId, el: HTMLElement) => {
+  const open = (g: AppId, el: HTMLElement) => {
     // opening an app counts as having it, so its button reads Open from then on
     if (installs.get(g) === 'get') setInstall(g, 'open')
     setDir(1)
@@ -765,7 +846,7 @@ export function StoreExperience({ members, hero, emoji }: { members: LabMember[]
   }
 
   const pick = useCallback(
-    (g: GroupId) => {
+    (g: AppId) => {
       setDir(indexOf(g) >= indexOf(active) ? 1 : -1)
       setActive(g)
     },
@@ -775,7 +856,7 @@ export function StoreExperience({ members, hero, emoji }: { members: LabMember[]
   const step = useCallback(
     (d: number) => {
       setDir(d)
-      setActive(TEAM_APPS[(indexOf(active) + d + TEAM_APPS.length) % TEAM_APPS.length]!.group)
+      setActive(VIEWER_APPS[(indexOf(active) + d + VIEWER_APPS.length) % VIEWER_APPS.length]!.group)
     },
     [active],
   )

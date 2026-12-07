@@ -5,6 +5,9 @@ import type { Brand } from './brands'
 /** Sanity teams, with Media split into its two halves by role. */
 export type GroupId = Exclude<TeamSlug, 'media'> | 'short-form' | 'long-form'
 
+/** Everything the viewer can show: a team, or everyone at once. */
+export type AppId = GroupId | 'everyone'
+
 export interface LabMember {
   id: string
   name: string
@@ -16,10 +19,10 @@ export interface LabMember {
   director: boolean
 }
 
-export type SkinKind = 'discord' | 'calendar' | 'figma' | 'reels' | 'tube' | 'notion' | 'mail' | 'bnb' | 'linkedin' | 'map'
+export type SkinKind = 'discord' | 'calendar' | 'figma' | 'reels' | 'tube' | 'notion' | 'mail' | 'bnb' | 'linkedin' | 'map' | 'contacts'
 
 export interface TeamApp {
-  group: GroupId
+  group: AppId
   name: string
   skin: SkinKind
   /** the App Store style subtitle */
@@ -49,12 +52,18 @@ export const TEAM_APPS: TeamApp[] = [
   { group: 'outreach', name: 'Outreach', skin: 'map', kind: 'Clubs and schools', brand: 'life360' },
 ]
 
-export function appFor(group: GroupId): TeamApp {
-  return TEAM_APPS.find((a) => a.group === group) ?? TEAM_APPS[0]!
+/** The whole committee in one place, like the Contacts app. */
+export const EVERYONE_APP: TeamApp = { group: 'everyone', name: 'Everyone', skin: 'contacts', kind: 'The whole committee', brand: 'contacts' }
+
+/** What the viewer's dock holds and the arrow keys step through: everyone first, then each team. */
+export const VIEWER_APPS: TeamApp[] = [EVERYONE_APP, ...TEAM_APPS]
+
+export function appFor(id: AppId): TeamApp {
+  return VIEWER_APPS.find((a) => a.group === id) ?? TEAM_APPS[0]!
 }
 
-export function membersOf(members: LabMember[], group: GroupId): LabMember[] {
-  return members.filter((m) => m.group === group)
+export function membersOf(members: LabMember[], id: AppId): LabMember[] {
+  return id === 'everyone' ? members : members.filter((m) => m.group === id)
 }
 
 /** Small stable number from a string, for fake-but-consistent details. */

@@ -1,9 +1,10 @@
 'use client'
 
 // SPIKE: picks the app for a team.
-import type { LabMember, TeamApp } from '../teams'
+import type { AppId, LabMember, TeamApp } from '../teams'
 import { BnbSkin } from './bnb'
 import { CalendarSkin } from './calendar'
+import { ContactsSkin } from './contacts'
 import { DiscordSkin } from './discord'
 import { FigmaSkin } from './figma'
 import { ReelsSkin } from './instagram'
@@ -13,8 +14,11 @@ import { NewsletterSkin } from './newsletter'
 import { NotionSkin } from './notion'
 import { TubeSkin } from './tube'
 
-export function TeamAppView({ app, members }: { app: TeamApp; members: LabMember[] }) {
+/** `onPick` lets an app send the viewer to another team, as Everyone does. */
+export function TeamAppView({ app, members, onPick }: { app: TeamApp; members: LabMember[]; onPick?: (id: AppId) => void }) {
   switch (app.skin) {
+    case 'contacts':
+      return <ContactsSkin members={members} onPick={onPick} />
     case 'discord':
       return <DiscordSkin members={members} />
     case 'calendar':

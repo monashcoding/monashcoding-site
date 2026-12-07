@@ -62,7 +62,7 @@ export function Avatar({ m, size = 44, className = '' }: { m: LabMember; size?: 
   }
 
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={m.photo} alt={m.name} className={`shrink-0 rounded-full object-cover ${className}`} style={style} draggable={false} />
+  return <img src={m.photo} alt={m.name} loading="lazy" className={`shrink-0 rounded-full object-cover ${className}`} style={style} draggable={false} />
 }
 
 export function Photo({ m, className = '' }: { m: LabMember; className?: string }) {
