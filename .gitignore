@@ -49,3 +49,6 @@ next-env.d.ts
 # sanity.io
 /dist
 /.sanity
+
+# playwright mcp screenshots and logs
+/.playwright-mcp
