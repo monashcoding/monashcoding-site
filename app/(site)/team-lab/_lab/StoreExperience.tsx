@@ -158,8 +158,14 @@ function Clock() {
   return <span>{now?.toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
 }
 
+/** Icons are drawn at DOCK_MAX and scaled, so they stay sharp; they rest at DOCK_MIN and swell to DOCK_PEAK. */
 const DOCK_MAX = 84
 const DOCK_MIN = 50
+const DOCK_PEAK = 64
+
+/** How far the swell reaches either side of the pointer, and the hovered icon's tilt. */
+const DOCK_REACH = 110
+const DOCK_TILT = -5
 
 /**
  * One dock slot, like the macOS dock: the icon swells as the pointer nears it, rising out of the
@@ -174,14 +180,18 @@ function DockItem({ label, title = label, mouseX, active, onClick, children }: {
     return b ? x - (b.left + b.width / 2) : Infinity
   })
 
-  const size = useSpring(useTransform(distance, [-150, 0, 150], [DOCK_MIN, DOCK_MAX, DOCK_MIN]), { mass: 0.1, stiffness: 170, damping: 12 })
+  const size = useSpring(useTransform(distance, [-DOCK_REACH, 0, DOCK_REACH], [DOCK_MIN, DOCK_PEAK, DOCK_MIN]), { mass: 0.1, stiffness: 200, damping: 18 })
   const scale = useTransform(size, (s) => s / DOCK_MAX)
   const width = useTransform(size, (s) => Math.max(72, s + 14))
 
   return (
-    <motion.button ref={ref} onClick={onClick} aria-label={title} title={title} aria-current={active} style={{ width }} className="group flex shrink-0 flex-col items-center focus-visible:outline-none">
+    <motion.button ref={ref} whileHover="hover" onClick={onClick} aria-label={title} title={title} aria-current={active} style={{ width }} className="group flex shrink-0 flex-col items-center focus-visible:outline-none">
       <span className="relative block w-full" style={{ height: DOCK_MIN }}>
-        <motion.span style={{ scale, width: DOCK_MAX, height: DOCK_MAX }} className="absolute bottom-0 left-1/2 -ml-[42px] block origin-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]">
+        <motion.span
+          style={{ scale, width: DOCK_MAX, height: DOCK_MAX }}
+          variants={{ hover: { rotate: DOCK_TILT } }}
+          transition={{ type: 'spring', stiffness: 300, damping: 15 }}
+          className="absolute bottom-0 left-1/2 -ml-[42px] block origin-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]">
           {children}
         </motion.span>
       </span>
