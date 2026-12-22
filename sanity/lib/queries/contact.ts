@@ -7,10 +7,6 @@ export const contactPageQuery = groq`
     senderEmail,
     recipientEmail,
     location,
-    locationMapLink,
-    bottomImage {
-      ...,
-      asset->
-    }
+    locationMapLink
   }
 `
