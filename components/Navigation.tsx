@@ -3,16 +3,13 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import type { NavigationData, PageVisibility, SocialLink } from "@/lib/sanity/types";
 import { PLATFORM_ICONS, PLATFORM_LABELS } from "@/lib/socialPlatforms";
 import { MEMBER_SIGNUP_URL } from "@/lib/links";
-import { useAfterLoad } from "@/lib/useAfterLoad";
 import { AppLauncher } from "./launcher/AppLauncher";
 
-const MacLogo3D = dynamic(() => import("./MacLogo3D"), { ssr: false });
-
+import MacLogo from "./MacLogo";
 import NavPreviewCard from "./navigation/NavPreviewCard";
 import { getPreviewConfig, DEFAULT_PREVIEW_HREF } from "./navigation/navPreviewConfig";
 
@@ -151,8 +148,6 @@ export default function Navigation({ data, socialLinks }: NavigationProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isHomePage = pathname === "/";
-  // three.js is the heaviest script on the site, so it waits for the page itself
-  const afterLoad = useAfterLoad();
 
   // Get preview config for hovered item (falls back to default when nothing hovered
   // or when no preview exists for the hovered path)
@@ -240,7 +235,7 @@ export default function Navigation({ data, socialLinks }: NavigationProps) {
                 isOpen ? "opacity-0" : "opacity-100"
               }`}
             />
-            {afterLoad && <MacLogo3D className="relative h-12 w-9 lg:h-16 lg:w-12" />}
+            <MacLogo />
           </Link>
         </div>
 
