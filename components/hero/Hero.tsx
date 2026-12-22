@@ -112,11 +112,12 @@ function HeroBackdrop({ data, scrollProgress, inView }: { data: HeroData | null;
   useEffect(() => setReached((value) => Math.max(value, index)), [index])
 
   useEffect(() => {
-    if (!inView || media.length <= 1 || (currentIsVideo && videoPlaying)) return
+    // the next slide only starts downloading after load, so give it a full interval
+    if (!afterLoad || !inView || media.length <= 1 || (currentIsVideo && videoPlaying)) return
     const timer = setInterval(() => setIndex((value) => (value + 1) % media.length), interval)
 
     return () => clearInterval(timer)
-  }, [inView, media.length, interval, currentIsVideo, videoPlaying])
+  }, [afterLoad, inView, media.length, interval, currentIsVideo, videoPlaying])
 
   useEffect(() => {
     if (current?._type !== 'heroVideo') {
