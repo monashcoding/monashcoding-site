@@ -151,13 +151,18 @@ function FrameCap() {
   return null;
 }
 
-export default function MacLogo3D({ className }: { className?: string }) {
+export default function MacLogo3D({ className, onReady }: { className?: string; onReady?: () => void }) {
   // refs, not state: these change on every pointer move and only the frame loop reads them
   const mouse = useRef({ x: 0, y: 0 });
   const gyro = useRef({ beta: 45, gamma: 0 });
   const [isMobile, setIsMobile] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleLoaded = useCallback(() => {
+    setIsLoaded(true);
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
     // Detect mobile via pointer capability
@@ -233,7 +238,7 @@ export default function MacLogo3D({ className }: { className?: string }) {
       style={{
         minHeight: '1px',
         opacity: isLoaded ? 1 : 0,
-        transition: 'opacity 0.6s ease-in-out',
+        transition: 'opacity 0.3s ease-in-out',
       }}
     >
       <Canvas
@@ -252,7 +257,7 @@ export default function MacLogo3D({ className }: { className?: string }) {
           <ambientLight intensity={AMBIENT_LIGHT_INTENSITY} />
           <directionalLight position={[0, 0, 5]} intensity={FRONT_LIGHT_INTENSITY} />
           <directionalLight position={[3, 3, 3]} intensity={SIDE_LIGHT_INTENSITY} />
-          <MacLogoModel mouse={mouse} gyro={gyro} isMobile={isMobile} onLoaded={() => setIsLoaded(true)} />
+          <MacLogoModel mouse={mouse} gyro={gyro} isMobile={isMobile} onLoaded={handleLoaded} />
         </Suspense>
       </Canvas>
     </div>
