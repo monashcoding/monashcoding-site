@@ -245,7 +245,6 @@ export interface ContactPageData {
   recipientEmail: string
   location: string
   locationMapLink: string
-  bottomImage: SanityImage
 }
 
 // Event types
