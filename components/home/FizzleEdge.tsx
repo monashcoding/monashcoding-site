@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from 'react'
 
+/** Sparks drift slowly, so about 30 frames a second is plenty. */
+const FRAME_MS = 30
+
 /** Yellow fizzle/sparkle canvas on the left or right edge. It only draws while it's on screen. */
 export function FizzleEdge({ side }: { side: 'left' | 'right' }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -41,33 +44,47 @@ export function FizzleEdge({ side }: { side: 'left' | 'right' }) {
       }
     }
 
+    let last = 0
+
     const draw = (t: number) => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      animId = requestAnimationFrame(draw)
+
+      const elapsed = t - last
+
+      if (elapsed < FRAME_MS) return
+      last = t
+
+      // drift is per 60Hz frame, so it's the same speed on any screen
+      const steps = Math.min(elapsed, 100) / 16.7
+      const top = -canvas.getBoundingClientRect().top
+      const bottom = top + window.innerHeight
+
+      ctx.clearRect(0, top - 4, canvas.width, window.innerHeight + 8)
+      ctx.fillStyle = 'rgb(255, 227, 48)'
 
       for (const p of particles) {
+        p.y -= p.speed * steps
+
+        if (p.y < -2) {
+          p.y = canvas.height + 2
+          p.x = Math.random() * canvas.width
+        }
+
+        // the section is taller than the screen, so most sparks are out of sight
+        if (p.y < top || p.y > bottom) continue
+
         const flicker = Math.sin(t * 0.001 * p.speed * 3 + p.phase) * 0.5 + 0.5
-        const alpha = p.opacity * flicker
 
         // Fade out toward the inner edge
         const edgeFade = side === 'left'
           ? 1 - (p.x / canvas.width) * 0.8
           : (p.x / canvas.width) * 0.8 + 0.2
 
+        ctx.globalAlpha = p.opacity * flicker * edgeFade
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(255, 227, 48, ${alpha * edgeFade})`
         ctx.fill()
-
-        // Slow drift upward
-        p.y -= p.speed
-
-        if (p.y < -2) {
-          p.y = canvas.height + 2
-          p.x = Math.random() * canvas.width
-        }
       }
-
-      animId = requestAnimationFrame(draw)
     }
 
     init()
