@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useRef, useState, useEffect, useCallback, useMemo } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { useGLTF, Float, ContactShadows } from "@react-three/drei";
+import { Suspense, useRef, useState, useEffect, useCallback, useMemo, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useGLTF, Float } from "@react-three/drei";
 import * as THREE from "three";
 
 // Configuration constants
@@ -28,13 +28,12 @@ const AMBIENT_LIGHT_INTENSITY = 0.3;
 const FRONT_LIGHT_INTENSITY = 2;
 const SIDE_LIGHT_INTENSITY = 1;
 
-const SHADOW_OPACITY = 0.4;
-const SHADOW_BLUR = 7;
-const SHADOW_POSITION_Y = -1.6;
+/** The logo is tiny and floats slowly, so it never needs more than 60 frames a second. */
+const FRAME_MS = 15;
 
 interface ModelProps {
-  mouse: { x: number; y: number };
-  gyro: { beta: number; gamma: number };
+  mouse: RefObject<{ x: number; y: number }>;
+  gyro: RefObject<{ beta: number; gamma: number }>;
   isMobile: boolean;
   onLoaded?: () => void;
 }
@@ -69,8 +68,8 @@ function MacLogoModel({ mouse, gyro, isMobile, onLoaded }: ModelProps) {
       // Mobile: react to gyroscope
       // beta = front-back tilt (-180 to 180), gamma = left-right tilt (-90 to 90)
       // Normalize to -1 to 1 range and apply sensitivity
-      const normalizedBeta = THREE.MathUtils.clamp((gyro.beta - 45) / 45, -1, 1);
-      const normalizedGamma = THREE.MathUtils.clamp(gyro.gamma / 45, -1, 1);
+      const normalizedBeta = THREE.MathUtils.clamp((gyro.current.beta - 45) / 45, -1, 1);
+      const normalizedGamma = THREE.MathUtils.clamp(gyro.current.gamma / 45, -1, 1);
 
       targetRotation.current.x = BASE_ROTATION - normalizedBeta * MAX_TILT;
       targetRotation.current.z = -normalizedGamma * MAX_TILT;
@@ -88,8 +87,8 @@ function MacLogoModel({ mouse, gyro, isMobile, onLoaded }: ModelProps) {
       );
     } else {
       // Desktop: follow cursor with smooth falloff
-      const falloffX = Math.tanh(mouse.x * TILT_FALLOFF_RATE);
-      const falloffY = Math.tanh(mouse.y * TILT_FALLOFF_RATE);
+      const falloffX = Math.tanh(mouse.current.x * TILT_FALLOFF_RATE);
+      const falloffY = Math.tanh(mouse.current.y * TILT_FALLOFF_RATE);
       targetRotation.current.x = BASE_ROTATION - falloffY * MAX_TILT;
       targetRotation.current.z = -falloffX * MAX_TILT;
 
@@ -128,9 +127,34 @@ function MacLogoModel({ mouse, gyro, isMobile, onLoaded }: ModelProps) {
   );
 }
 
+/** Asks for frames at a capped rate, where frameloop="always" would follow a 144Hz screen. */
+function FrameCap() {
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    let id = 0;
+    let last = 0;
+
+    const tick = (t: number) => {
+      id = requestAnimationFrame(tick);
+
+      if (t - last < FRAME_MS) return;
+      last = t;
+      invalidate();
+    };
+
+    id = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(id);
+  }, [invalidate]);
+
+  return null;
+}
+
 export default function MacLogo3D({ className }: { className?: string }) {
-  const [mouse, setMouse] = useState({ x: 0, y: 0 });
-  const [gyro, setGyro] = useState({ beta: 45, gamma: 0 });
+  // refs, not state: these change on every pointer move and only the frame loop reads them
+  const mouse = useRef({ x: 0, y: 0 });
+  const gyro = useRef({ beta: 45, gamma: 0 });
   const [isMobile, setIsMobile] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -149,10 +173,10 @@ export default function MacLogo3D({ className }: { className?: string }) {
 
   // Gyroscope handler for mobile
   const handleOrientation = useCallback((e: DeviceOrientationEvent) => {
-    setGyro({
+    gyro.current = {
       beta: e.beta ?? 45,
       gamma: e.gamma ?? 0,
-    });
+    };
   }, []);
 
   useEffect(() => {
@@ -194,7 +218,7 @@ export default function MacLogo3D({ className }: { className?: string }) {
       // Normalize to -1 to 1 range based on canvas center
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-      setMouse({ x, y });
+      mouse.current = { x, y };
     };
 
     window.addEventListener("mousemove", handleMouseMove);
@@ -216,24 +240,19 @@ export default function MacLogo3D({ className }: { className?: string }) {
         camera={{ position: CAMERA_POSITION, fov: CAMERA_FOV }}
         gl={{ antialias: true, alpha: true, toneMapping: 0 }}
         resize={{ scroll: false, debounce: { scroll: 0, resize: 0 } }}
-        frameloop="always"
+        frameloop="demand"
         onCreated={({ gl }) => {
           // Force resize after canvas is created
           gl.setSize(gl.domElement.clientWidth, gl.domElement.clientHeight);
         }}
         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: "transparent", pointerEvents: "none" }}
       >
+        <FrameCap />
         <Suspense fallback={null}>
           <ambientLight intensity={AMBIENT_LIGHT_INTENSITY} />
           <directionalLight position={[0, 0, 5]} intensity={FRONT_LIGHT_INTENSITY} />
           <directionalLight position={[3, 3, 3]} intensity={SIDE_LIGHT_INTENSITY} />
           <MacLogoModel mouse={mouse} gyro={gyro} isMobile={isMobile} onLoaded={() => setIsLoaded(true)} />
-          <ContactShadows
-            position={[0, SHADOW_POSITION_Y, 0]}
-            opacity={SHADOW_OPACITY}
-            blur={SHADOW_BLUR}
-            scale={5}
-          />
         </Suspense>
       </Canvas>
     </div>

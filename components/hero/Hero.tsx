@@ -3,6 +3,7 @@
 import {
   AnimatePresence,
   motion,
+  useInView,
   useReducedMotion,
   useScroll,
   useTransform,
@@ -94,7 +95,7 @@ function FallbackDescription() {
   )
 }
 
-function HeroBackdrop({ data, scrollProgress }: { data: HeroData | null; scrollProgress: MotionValue<number> }) {
+function HeroBackdrop({ data, scrollProgress, inView }: { data: HeroData | null; scrollProgress: MotionValue<number>; inView: boolean }) {
   const media = data?.heroMedia?.length ? data.heroMedia : FALLBACK_MEDIA
   const [index, setIndex] = useState(0)
   const afterLoad = useAfterLoad()
@@ -111,11 +112,11 @@ function HeroBackdrop({ data, scrollProgress }: { data: HeroData | null; scrollP
   useEffect(() => setReached((value) => Math.max(value, index)), [index])
 
   useEffect(() => {
-    if (media.length <= 1 || (currentIsVideo && videoPlaying)) return
+    if (!inView || media.length <= 1 || (currentIsVideo && videoPlaying)) return
     const timer = setInterval(() => setIndex((value) => (value + 1) % media.length), interval)
 
     return () => clearInterval(timer)
-  }, [media.length, interval, currentIsVideo, videoPlaying])
+  }, [inView, media.length, interval, currentIsVideo, videoPlaying])
 
   useEffect(() => {
     if (current?._type !== 'heroVideo') {
@@ -133,6 +134,15 @@ function HeroBackdrop({ data, scrollProgress }: { data: HeroData | null; scrollP
       .then(() => setVideoPlaying(true))
       .catch(() => {})
   }, [current])
+
+  // a playing video carries on from where it was when the hero comes back
+  useEffect(() => {
+    if (!videoPlaying || !current) return
+    const video = videoRefs.current.get(current._key)
+
+    if (inView) video?.play().catch(() => {})
+    else video?.pause()
+  }, [inView, videoPlaying, current])
 
   const onVideoEnd = () => {
     setVideoPlaying(false)
@@ -472,6 +482,8 @@ export function Hero({ data, timeline }: HeroProps) {
   const [memberHovered, setMemberHovered] = useState(false)
   const modeRefs = useRef<Partial<Record<ShowcaseMode, HTMLButtonElement | null>>>({})
   const [pill, setPill] = useState<{ x: number; width: number } | null>(null)
+  // nothing in the hero needs to move once it has scrolled away
+  const inView = useInView(heroRef, { initial: true })
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] })
 
   useEffect(() => setReduced(Boolean(prefersReducedMotion)), [prefersReducedMotion])
@@ -484,7 +496,7 @@ export function Hero({ data, timeline }: HeroProps) {
   const current = activeIndex % items.length
   const activeEvent = mode === 'events' ? events[current] : undefined
   const activeApp = mode === 'projects' ? HERO_APPS[current] : undefined
-  const paused = reduced || hoverPaused || userPaused
+  const paused = reduced || hoverPaused || userPaused || !inView
   const titleLines = data?.titleLines?.length ? data.titleLines : FALLBACK_TITLE
   const hasDescription = Boolean(data?.description && data.description.length > 0)
   const announcements = data?.showAnnouncements ? data.announcements ?? [] : []
@@ -560,7 +572,7 @@ export function Hero({ data, timeline }: HeroProps) {
         <AnnouncementBanner announcements={announcements} cycleDuration={data?.announcementCycleDuration} />
       )}
       <section ref={heroRef} className="relative isolate flex min-h-[100svh] w-full flex-col overflow-hidden">
-        <HeroBackdrop data={data} scrollProgress={scrollYProgress} />
+        <HeroBackdrop data={data} scrollProgress={scrollYProgress} inView={inView} />
 
         <div className="mx-auto grid w-full max-w-[96rem] flex-1 grid-cols-1 items-center gap-14 px-5 pb-10 pt-32 sm:px-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-16 lg:px-12 lg:pt-36 xl:gap-24">
           <div
