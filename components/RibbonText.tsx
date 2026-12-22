@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { getRibbonPoints, getRibbonThickness, type RibbonPoint } from '@/components/RibbonContext'
+import { getRibbonPoints, getRibbonThickness, onRibbonMove, type RibbonPoint } from '@/components/RibbonContext'
 
 // Generate SVG path from ribbon points (matches WebGL shader taper logic)
 function generateRibbonPath(points: RibbonPoint[], thickness: number): string {
@@ -66,8 +66,6 @@ function useRibbonClipPath(containerRef: React.RefObject<HTMLElement | null>) {
   const clipId = `ribbon-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   useEffect(() => {
-    let animationId: number
-
     const updateClip = () => {
       const points = getRibbonPoints()
       const thickness = getRibbonThickness()
@@ -84,13 +82,11 @@ function useRibbonClipPath(containerRef: React.RefObject<HTMLElement | null>) {
         const path = generateRibbonPath(relativePoints, thickness)
         setClipPath(path)
       }
-
-      animationId = requestAnimationFrame(updateClip)
     }
 
     updateClip()
 
-    return () => cancelAnimationFrame(animationId)
+    return onRibbonMove(updateClip)
   }, [containerRef])
 
   return { clipPath, clipId }
