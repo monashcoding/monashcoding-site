@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Pause, Play } from 'lucide-react'
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useAfterLoad } from '@/lib/useAfterLoad'
 
 const EASE_OVERLAY: [number, number, number, number] = [0.76, 0, 0.24, 1]
 
@@ -80,6 +81,7 @@ export function AppStage({
 }: AppStageProps) {
   const compact = useCompact()
   const step = compact ? 14 : 28
+  const afterLoad = useAfterLoad()
   const mountedRef = useRef(false)
   useEffect(() => {
     mountedRef.current = true
@@ -161,15 +163,19 @@ export function AppStage({
                 aria-hidden
                 className={`relative block min-h-0 flex-1 overflow-hidden ${isFront ? 'cursor-pointer' : 'pointer-events-none'}`}
               >
-                <Image
-                  src={item.image}
-                  alt={isFront ? item.name : ''}
-                  fill
-                  loading="lazy"
-                  unoptimized={item.unoptimized}
-                  sizes="(min-width: 1024px) 55vw, 100vw"
-                  className={item.imageClass}
-                />
+                {/* the cards waiting out of sight fetch their image once the page is up */}
+                {(offset < 3 || afterLoad) && (
+                  <Image
+                    src={item.image}
+                    alt={isFront ? item.name : ''}
+                    fill
+                    loading="lazy"
+                    fetchPriority={isFront ? 'high' : 'auto'}
+                    unoptimized={item.unoptimized}
+                    sizes="(min-width: 1024px) 55vw, 100vw"
+                    className={item.imageClass}
+                  />
+                )}
                 {!isFront && <span className="absolute inset-0 bg-[#141414]/55" />}
                 {isFront && !reduced && (
                   <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-black/25">

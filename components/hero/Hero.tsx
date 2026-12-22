@@ -18,11 +18,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
 } from 'react'
 import type { EventDocument, HeroData, HeroMedia, SanityImage } from '@/lib/sanity/types'
 import { HeroDescription } from '@/lib/sanity/portableText'
+import { useAfterLoad } from '@/lib/useAfterLoad'
 import { MEMBER_SIGNUP_URL } from '@/lib/links'
 import { HERO_APPS } from '@/lib/apps'
 import { urlFor } from '@/sanity/lib/image'
@@ -57,33 +59,24 @@ function imageUrl(image: SanityImage | undefined): string {
   return urlFor(image).width(1920).height(1080).fit('crop').url()
 }
 
+/** Entrances are CSS, not motion, so they start with the first paint instead of waiting for hydration. */
+const rise = (delay: number, duration = 0.6, from = 16): CSSProperties & { '--rise-from': string } => ({
+  animationDelay: `${delay}s`,
+  animationDuration: `${duration}s`,
+  '--rise-from': `${from}px`,
+})
+
 function TextReveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
-  const timing = { duration: 1.3, delay, ease: 'easeInOut' as const, times: [0, 0.25, 0.6, 1] }
+  const style = { animationDelay: `${delay}s` }
 
   return (
     <span className="relative inline-block overflow-x-clip">
       <span className="invisible">{children}</span>
-      <motion.span
-        className="absolute inset-0"
-        initial={{ clipPath: 'inset(-10% 100% -10% 0)' }}
-        animate={{
-          clipPath: [
-            'inset(-10% 100% -10% 0)',
-            'inset(-10% 100% -10% 0)',
-            'inset(-10% 100% -10% 0)',
-            'inset(-10% 0% -10% 0)',
-          ],
-        }}
-        transition={timing}
-      >
+      <span className="hero-reveal-text absolute inset-0" style={style}>
         <RibbonText>{children}</RibbonText>
-      </motion.span>
-      <motion.span
-        className="absolute -inset-y-2 left-0 right-0 bg-[#FFE330]"
-        initial={{ x: '-105%' }}
-        animate={{ x: ['-105%', '0%', '0%', '200%'] }}
-        transition={timing}
-      />
+      </span>
+      {/* rests out of view, so without its animation it can never cover the title */}
+      <span className="hero-reveal-bar absolute -inset-y-2 left-0 right-0 bg-[#FFE330]" style={{ ...style, transform: 'translateX(-105%)' }} />
     </span>
   )
 }
@@ -104,12 +97,18 @@ function FallbackDescription() {
 function HeroBackdrop({ data, scrollProgress }: { data: HeroData | null; scrollProgress: MotionValue<number> }) {
   const media = data?.heroMedia?.length ? data.heroMedia : FALLBACK_MEDIA
   const [index, setIndex] = useState(0)
+  const afterLoad = useAfterLoad()
+  // slides mount one ahead of the slideshow, and nothing but the first does while the page loads
+  const [reached, setReached] = useState(0)
+  const mounted = Math.max(index, afterLoad ? reached + 1 : 0)
   const [videoPlaying, setVideoPlaying] = useState(false)
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
   const opacity = useTransform(scrollProgress, [0, 0.8], [1, 0])
   const current = media[index]
   const currentIsVideo = current?._type === 'heroVideo'
   const interval = (data?.slideshowInterval || 5) * 1000
+
+  useEffect(() => setReached((value) => Math.max(value, index)), [index])
 
   useEffect(() => {
     if (media.length <= 1 || (currentIsVideo && videoPlaying)) return
@@ -143,12 +142,13 @@ function HeroBackdrop({ data, scrollProgress }: { data: HeroData | null; scrollP
 
   return (
     <motion.div aria-hidden className="absolute inset-0 -z-10" style={{ opacity }}>
-      {media.map((item, itemIndex) => (
+      {media.slice(0, mounted + 1).map((item, itemIndex) => (
         <motion.div
           key={item._key || itemIndex}
           className="absolute inset-0"
           style={{ filter: 'grayscale(80%)' }}
-          initial={{ opacity: 0 }}
+          // the first slide is there from the start; the rest fade in over it
+          initial={itemIndex === 0 ? false : { opacity: 0 }}
           animate={{ opacity: itemIndex === index ? 1 : 0 }}
           transition={{ duration: data?.fadeDuration || 1, ease: 'easeInOut' }}
         >
@@ -214,14 +214,12 @@ function TitleLockup({ lines }: { lines: string[] }) {
       </span>
       <span aria-hidden className="flex items-start justify-end gap-[0.14em]">
         {joiner && (
-          <motion.span
-            className="mt-[0.32em] text-[0.33em] font-extrabold uppercase leading-none tracking-[0.02em] text-white"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.15, duration: 0.5, ease: EASE_OUT }}
+          <span
+            className="hero-rise mt-[0.32em] text-[0.33em] font-extrabold uppercase leading-none tracking-[0.02em] text-white"
+            style={rise(1.15, 0.5, 6)}
           >
             {joiner[1]}
-          </motion.span>
+          </span>
         )}
         <TextReveal delay={0.3}>{joiner ? joiner[2] : third}</TextReveal>
       </span>
@@ -405,7 +403,7 @@ function eventItem({ event, upcoming }: HeroEvent): StageItem {
     name: event.title,
     href: `/events/${event.slug.current}`,
     external: false,
-    image: urlFor(event.image!).width(1600).fit('max').url(),
+    image: urlFor(event.image!).width(1600).fit('max').auto('format').quality(80).url(),
     imageClass: 'object-cover object-center',
     unoptimized: true,
     icon: (
@@ -565,11 +563,9 @@ export function Hero({ data, timeline }: HeroProps) {
         <HeroBackdrop data={data} scrollProgress={scrollYProgress} />
 
         <div className="mx-auto grid w-full max-w-[96rem] flex-1 grid-cols-1 items-center gap-14 px-5 pb-10 pt-32 sm:px-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-16 lg:px-12 lg:pt-36 xl:gap-24">
-          <motion.div
-            className="order-2 hidden min-w-0 md:block lg:order-1"
-            initial={{ opacity: 0, y: 32 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.35, ease: EASE_OUT }}
+          <div
+            className="hero-rise order-2 hidden min-w-0 md:block lg:order-1"
+            style={rise(0.35, 0.9, 32)}
             {...pauseHandlers}
           >
             <div className="flex flex-col items-center pr-14 text-center">
@@ -674,27 +670,23 @@ export function Hero({ data, timeline }: HeroProps) {
                 <div aria-hidden className="w-14 shrink-0" />
               )}
             </div>
-          </motion.div>
+          </div>
 
           <div className="order-1 flex min-w-0 flex-col lg:order-2">
             <TitleLockup lines={titleLines} />
 
-            <motion.div
-              className="mt-7 max-w-[52ch] text-[15px] leading-[1.8] text-white/90 lg:mt-8 xl:text-[17px]"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7, duration: 0.6, ease: EASE_OUT }}
+            <div
+              className="hero-rise mt-7 max-w-[52ch] text-[15px] leading-[1.8] text-white/90 lg:mt-8 xl:text-[17px]"
+              style={rise(0.7)}
             >
               <RibbonBlock darkClass="text-[#252525]/90">
                 {hasDescription ? <HeroDescription value={data!.description} /> : <FallbackDescription />}
               </RibbonBlock>
-            </motion.div>
+            </div>
 
-            <motion.div
-              className="mt-9 flex flex-wrap items-center gap-3"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.85, duration: 0.6, ease: EASE_OUT }}
+            <div
+              className="hero-rise mt-9 flex flex-wrap items-center gap-3"
+              style={rise(0.85)}
             >
               <div
                 className="relative z-10 inline-flex"
@@ -736,7 +728,7 @@ export function Hero({ data, timeline }: HeroProps) {
               >
                 All MAC apps
               </button>
-            </motion.div>
+            </div>
           </div>
         </div>
 
